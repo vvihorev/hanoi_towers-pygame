@@ -1,33 +1,7 @@
+import random
+import time
 import pygame, sys
 from pygame.locals import *
-
-pygame.init()
-
-# fps settings
-FPS = 30
-fpsClock = pygame.time.Clock()
-
-# set up a window
-DISPLAY_HEIGHT = 300
-DISPLAY_WIDTH = DISPLAY_HEIGHT * 3
-DISPLAYSURF = pygame.display.set_mode((DISPLAY_WIDTH, DISPLAY_HEIGHT), 0, 32)
-pygame.display.set_caption("Hanoi Towers")
-
-# set up colors
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
-
-# set up adaptivity
-# BODY_HEIGHT = DISPLAY_HEIGHT // 12
-BODY_HEIGHT = 30
-BASE_WIDTH = (DISPLAY_WIDTH - BODY_HEIGHT * 6) // 3
-BASE_Y = DISPLAY_HEIGHT - BODY_HEIGHT * 2
-COLUMN_X = (DISPLAY_HEIGHT - BODY_HEIGHT) // 2
-COLUMN_Y = 2 * BODY_HEIGHT
-COLUMN_HEIGHT = DISPLAY_HEIGHT // 3 * 2
-
-# Sprites
-POLE_IMG = pygame.image.load("sprites/pole.png")
 
 
 class Stretchable:
@@ -205,9 +179,14 @@ class GameBoard:
     def __init__(self):
         self.towers = []
         self.blocks_number = 0
+        self.move_count = 0
+        self.start_time = 0
+        self.finish_time: None | float = None
 
     def init_game(self, n):
         self.blocks_number = n
+        self.move_count = 0
+        self.start_time = time.time()
         self.towers = [Tower(self, DISPLAY_HEIGHT // 2 * (2 * i + 1)) for i in range(3)]
         body_width = (BASE_WIDTH - BODY_HEIGHT) // self.blocks_number
         self.towers[0].blocks = [
@@ -221,6 +200,9 @@ class GameBoard:
             for block in tower.blocks:
                 block.draw()
 
+    def check_win(self):
+        return len(self.towers[2].blocks) == self.blocks_number
+
 
 class InputHandler:
     def __init__(self, board):
@@ -231,22 +213,75 @@ class InputHandler:
         n -= 1
         if self.block != None:
             self.board.towers[n].put_block(self.block)
+            self.board.move_count += 1
             self.block = None
         else:
             self.block = self.board.towers[n].take_block()
 
 
-# create game objects
-Board = GameBoard()
-Handler = InputHandler(Board)
-Board.init_game(4)
+class Solver:
+    def __init__(self, board: GameBoard):
+        self.board = board
 
+    # solve for 1 := just move source to target
+    # solve for 2 := solve for 1 on non-goal, move 2, solve for 1 on goal
+    # solve for 3 := solve for 2 on non-goal, move 3, solve for 2 on goal
+    # solve for 4 := solve for 3 on non-goal, move 4, solve for 3 on goal
+    def solve(self):
+        return self._solve(self.board.blocks_number, 0, 2, 1)
+
+    def _solve(self, count, source, target, buffer):
+        if count == 1:
+            return [(source, target)]
+        return [
+            *self._solve(count - 1, source, buffer, target),
+            (source, target),
+            *self._solve(count - 1, buffer, target, source)
+        ]
+
+# pygame.init()
+pygame.font.init()
+my_font = pygame.font.SysFont('Mono', 20)
+
+# fps settings
+FPS = 30
+fpsClock = pygame.time.Clock()
+
+# set up a window
+DISPLAY_HEIGHT = 300
+DISPLAY_WIDTH = DISPLAY_HEIGHT * 3
+DISPLAYSURF = pygame.display.set_mode((DISPLAY_WIDTH, DISPLAY_HEIGHT), 0, 32)
+pygame.display.set_caption("Hanoi Towers")
+
+# set up colors
+WHITE = (255, 255, 255)
+RED = (125, 0, 0)
+GREEN = (0, 125, 0)
+BLACK = (0, 0, 0)
+
+# set up adaptivity
+# BODY_HEIGHT = DISPLAY_HEIGHT // 12
+BODY_HEIGHT = 30
+BASE_WIDTH = (DISPLAY_WIDTH - BODY_HEIGHT * 6) // 3
+BASE_Y = DISPLAY_HEIGHT - BODY_HEIGHT * 2
+COLUMN_X = (DISPLAY_HEIGHT - BODY_HEIGHT) // 2
+COLUMN_Y = 2 * BODY_HEIGHT
+COLUMN_HEIGHT = DISPLAY_HEIGHT // 3 * 2
+
+# Sprites
+POLE_IMG = pygame.image.load("sprites/pole.png")
+
+# create game objects
+board = GameBoard()
+input_handler = InputHandler(board)
+board.init_game(random.randint(3, 9))
+optimal_move_count = len(Solver(board).solve())
 
 # main game loop
 while True:
     DISPLAYSURF.fill(WHITE)
 
-    Board.draw()
+    board.draw()
 
     for event in pygame.event.get():
         if event.type == QUIT:
@@ -255,11 +290,32 @@ while True:
 
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_1:
-                Handler.handle(1)
+                input_handler.handle(1)
             if event.key == pygame.K_2:
-                Handler.handle(2)
+                input_handler.handle(2)
             if event.key == pygame.K_3:
-                Handler.handle(3)
+                input_handler.handle(3)
+
+    text_surface = my_font.render(
+        f"Move count: {board.move_count} / {optimal_move_count}",
+        True, BLACK if board.move_count <= optimal_move_count else RED)
+    DISPLAYSURF.blit(text_surface, (10, 10))
+
+    if board.check_win():
+        text_surface = my_font.render("You Win!", True, GREEN)
+        DISPLAYSURF.blit(text_surface, (10, 50))
+
+        if board.finish_time is None:
+            board.finish_time = time.time()
+        text_surface = my_font.render(
+            f"Time: {board.finish_time - board.start_time:.2f}",
+            True, (0, 0, 0))
+        DISPLAYSURF.blit(text_surface, (10, 30))
+    else:
+        text_surface = my_font.render(
+            f"Time: {time.time() - board.start_time:.2f}",
+            True, (0, 0, 0))
+        DISPLAYSURF.blit(text_surface, (10, 30))
 
     pygame.display.update()
     fpsClock.tick(FPS)
