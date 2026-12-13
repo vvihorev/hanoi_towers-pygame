@@ -157,6 +157,9 @@ class Block:
         self.width = width
         self.height = COLUMN_HEIGHT / (board.blocks_number + 2)
         self.position = position
+        self.draw_position = position
+
+        self.y = BASE_Y - self.position * self.height
 
         self.body = Stretchable(
             DISPLAYSURF,
@@ -173,8 +176,9 @@ class Block:
         self.body.set_bottom(BASE_Y - self.position * self.height)
 
     def draw(self):
+
         self.body.set_centerx(self.tower.base.get_centerx())
-        self.body.set_bottom(BASE_Y - self.position * self.height)
+        self.body.set_bottom(BASE_Y - self.draw_position * self.height)
         self.body.draw()
 
 
@@ -287,6 +291,7 @@ optimal_move_count = len(Solver(board).solve())
 
 # main game loop
 first_interaction = False
+last_block_held = None
 running = True
 while running:
     DISPLAYSURF.fill(WHITE)
@@ -326,6 +331,16 @@ while running:
         DISPLAYSURF.blit(text_surface, (10, 30))
     else:
         board.draw()
+
+        if input_handler.block:
+            last_block_held = input_handler.block
+            if input_handler.block.draw_position <= board.blocks_number:
+                input_handler.block.draw_position += 1
+            input_handler.block.draw()
+        elif last_block_held:
+            if last_block_held.draw_position != last_block_held.position:
+                last_block_held.draw_position -= 1
+
         text_surface = my_font.render(
             f"Time: {time.time() - board.start_time:.2f}",
             True, (0, 0, 0))
