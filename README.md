@@ -10,8 +10,8 @@ A tiny graphical implementation of hanoi towers on pygame!
 - [ ] Add a time-based score system with 5 top scores to solve the puzzle!
 - [ ] Add score ranging by number of rings and time!
 - [X] Add a solver algorithm!
-- [ ] Add exit from pygame on Escape key press
+- [X] Add exit from pygame on Escape key press
 - [X] Add win condition check to the pygame version
 - [X] Make number of blocks in the game variable. 
-- [ ] When playing with 9 or more blocks they are to thick to fit the tower. Also they are to narrow to be seen on the tower. Fix adaptivity.
+- [X] When playing with 9 or more blocks they are to thick to fit the tower. Also they are to narrow to be seen on the tower. Fix adaptivity.
 - [ ] Add animations!

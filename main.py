@@ -1,7 +1,7 @@
 import random
 import time
-import pygame, sys
-from pygame.locals import *
+import pygame
+import sys
 
 
 class Stretchable:
@@ -16,12 +16,14 @@ class Stretchable:
         self.right_image = pygame.image.load(r_img)
         self.mid_image = pygame.image.load(m_img)
 
+        self.left_image = pygame.transform.scale(self.left_image, (self.left_image.get_rect().width, height))
+        self.right_image = pygame.transform.scale(self.right_image, (self.right_image.get_rect().width, height))
+        self.mid_image = pygame.transform.scale(
+            self.mid_image, (max(0, width - self.left_image.get_rect().width * 2), height)
+        )
+
         self.left_rect = self.left_image.get_rect()
         self.right_rect = self.right_image.get_rect()
-
-        self.mid_image = pygame.transform.scale(
-            self.mid_image, (width - self.left_rect.width * 2, height)
-        )
         self.mid_rect = self.mid_image.get_rect()
 
         self.set_left(left)
@@ -123,7 +125,7 @@ class Tower:
 
     def put_block(self, block):
         top = self.take_block()
-        if top != None:
+        if top is not None:
             if top.width > block.width:
                 self.blocks.append(top)
                 self.blocks.append(block)
@@ -150,10 +152,11 @@ class Tower:
 
 
 class Block:
-    def __init__(self, width, body_width, tower):
+    def __init__(self, width, position, body_width, tower):
         self.tower = tower
         self.width = width
-        self.position = self.tower.board.blocks_number - self.width
+        self.height = COLUMN_HEIGHT / (board.blocks_number + 2)
+        self.position = position
 
         self.body = Stretchable(
             DISPLAYSURF,
@@ -163,15 +166,15 @@ class Block:
                 "sprites/ring_right.png",
             ),
             pos=(0, BASE_Y),
-            size=(body_width, BODY_HEIGHT),
+            size=(body_width, self.height),
         )
 
         self.body.set_centerx(self.tower.base.get_centerx())
-        self.body.set_bottom(BASE_Y - self.position * BODY_HEIGHT)
+        self.body.set_bottom(BASE_Y - self.position * self.height)
 
     def draw(self):
         self.body.set_centerx(self.tower.base.get_centerx())
-        self.body.set_bottom(BASE_Y - self.position * BODY_HEIGHT)
+        self.body.set_bottom(BASE_Y - self.position * self.height)
         self.body.draw()
 
 
@@ -187,10 +190,14 @@ class GameBoard:
         self.blocks_number = n
         self.move_count = 0
         self.start_time = time.time()
-        self.towers = [Tower(self, DISPLAY_HEIGHT // 2 * (2 * i + 1)) for i in range(3)]
-        body_width = (BASE_WIDTH - BODY_HEIGHT) // self.blocks_number
+        self.towers = [
+            Tower(self, DISPLAY_HEIGHT // 2 * (2 * i + 1))
+            for i in range(3)
+        ]
+
+        width_step = (BASE_WIDTH - 2*BODY_HEIGHT) // self.blocks_number
         self.towers[0].blocks = [
-            Block(i, body_width * i, self.towers[0])
+            Block(i, self.blocks_number - i, BODY_HEIGHT + width_step * i, self.towers[0])
             for i in range(self.blocks_number, 0, -1)
         ]
 
@@ -211,7 +218,7 @@ class InputHandler:
 
     def handle(self, n):
         n -= 1
-        if self.block != None:
+        if self.block is not None:
             self.board.towers[n].put_block(self.block)
             self.board.move_count += 1
             self.block = None
@@ -239,7 +246,8 @@ class Solver:
             *self._solve(count - 1, buffer, target, source)
         ]
 
-# pygame.init()
+
+pygame.init()
 pygame.font.init()
 my_font = pygame.font.SysFont('Mono', 20)
 
@@ -274,21 +282,24 @@ POLE_IMG = pygame.image.load("sprites/pole.png")
 # create game objects
 board = GameBoard()
 input_handler = InputHandler(board)
-board.init_game(random.randint(3, 9))
+board.init_game(random.randint(3, 12))
 optimal_move_count = len(Solver(board).solve())
 
 # main game loop
-while True:
+first_interaction = False
+running = True
+while running:
     DISPLAYSURF.fill(WHITE)
 
-    board.draw()
-
     for event in pygame.event.get():
-        if event.type == QUIT:
+        if event.type == pygame.QUIT:
             pygame.quit()
             sys.exit()
 
         if event.type == pygame.KEYDOWN:
+            first_interaction = True
+            if event.key == pygame.K_ESCAPE or event.key == pygame.K_q:
+                running = False
             if event.key == pygame.K_1:
                 input_handler.handle(1)
             if event.key == pygame.K_2:
@@ -301,6 +312,8 @@ while True:
         True, BLACK if board.move_count <= optimal_move_count else RED)
     DISPLAYSURF.blit(text_surface, (10, 10))
 
+    if not first_interaction:
+        board.start_time = time.time()
     if board.check_win():
         text_surface = my_font.render("You Win!", True, GREEN)
         DISPLAYSURF.blit(text_surface, (10, 50))
@@ -312,6 +325,7 @@ while True:
             True, (0, 0, 0))
         DISPLAYSURF.blit(text_surface, (10, 30))
     else:
+        board.draw()
         text_surface = my_font.render(
             f"Time: {time.time() - board.start_time:.2f}",
             True, (0, 0, 0))
